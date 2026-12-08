@@ -42,15 +42,23 @@ export class CryptoService {
   }
 
   public verifyPkce(codeVerifier: string, codeChallenge: string): boolean {
+    if (!codeVerifier || !codeChallenge) {
+      return false;
+    }
+
     const calculatedChallenge = crypto
       .createHash('sha256')
       .update(codeVerifier)
       .digest('base64url');
 
-    return crypto.timingSafeEqual(
-      Buffer.from(calculatedChallenge),
-      Buffer.from(codeChallenge),
-    );
+    const expectedBuf = Buffer.from(calculatedChallenge, 'utf8');
+    const providedBuf = Buffer.from(codeChallenge, 'utf8');
+
+    if (expectedBuf.length !== providedBuf.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(expectedBuf, providedBuf);
   }
 
   public async signAccessToken(payload: { sub: string; email: string; role: string; jti: string }): Promise<string> {

@@ -90,16 +90,14 @@ async fn settle_transaction(
     let mut last_hash_lock = state.last_hash.write().await;
     let prev_hash = last_hash_lock.clone();
 
-    // Compute cryptographic SHA-256 hash-chain block
-    let mut hasher = Sha256::new();
-    hasher.update(record_id.as_bytes());
-    hasher.update(payload.order_id.as_bytes());
-    hasher.update(payload.vendor_id.as_bytes());
-    hasher.update(payload.amount.to_le_bytes());
-    hasher.update(prev_hash.as_bytes());
-    hasher.update(now.to_rfc3339().as_bytes());
-    
-    let computed_hash = hex::encode(hasher.finalize());
+    let computed_hash = compute_record_hash(
+        record_id,
+        payload.order_id,
+        &payload.vendor_id,
+        payload.amount,
+        &prev_hash,
+        now,
+    );
     *last_hash_lock = computed_hash.clone();
 
     let record = SettlementRecord {
@@ -127,4 +125,84 @@ async fn settle_transaction(
 async fn list_settlements(State(state): State<AppState>) -> Json<Vec<SettlementRecord>> {
     let ledger_lock = state.ledger.read().await;
     Json(ledger_lock.clone())
+}
+
+fn compute_record_hash(
+    record_id: Uuid,
+    order_id: Uuid,
+    vendor_id: &str,
+    amount: f64,
+    prev_hash: &str,
+    timestamp: DateTime<Utc>,
+) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(record_id.as_bytes());
+    hasher.update(order_id.as_bytes());
+    hasher.update(vendor_id.as_bytes());
+    hasher.update(amount.to_le_bytes());
+    hasher.update(prev_hash.as_bytes());
+    hasher.update(timestamp.to_rfc3339().as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn settle_rejects_non_positive_amount() {
+        let state = AppState {
+            ledger: Arc::new(RwLock::new(Vec::new())),
+            last_hash: Arc::new(RwLock::new("0".repeat(64))),
+        };
+        let req = SettleTransactionRequest {
+            order_id: Uuid::new_v4(),
+            vendor_id: "vendor-1".to_string(),
+            amount: 0.0,
+            currency: "USD".to_string(),
+        };
+
+        let result = settle_transaction(State(state), Json(req)).await;
+        assert_eq!(result.unwrap_err(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn settle_links_cryptographic_hash_chain() {
+        let genesis = "0".repeat(64);
+        let state = AppState {
+            ledger: Arc::new(RwLock::new(Vec::new())),
+            last_hash: Arc::new(RwLock::new(genesis.clone())),
+        };
+
+        let first = settle_transaction(
+            State(state.clone()),
+            Json(SettleTransactionRequest {
+                order_id: Uuid::new_v4(),
+                vendor_id: "vendor-1".to_string(),
+                amount: 100.0,
+                currency: "USD".to_string(),
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+
+        let second = settle_transaction(
+            State(state.clone()),
+            Json(SettleTransactionRequest {
+                order_id: Uuid::new_v4(),
+                vendor_id: "vendor-2".to_string(),
+                amount: 250.5,
+                currency: "USD".to_string(),
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+
+        assert_eq!(first.previous_hash, genesis);
+        assert_eq!(second.previous_hash, first.record_hash);
+        assert_eq!(first.record_hash.len(), 64);
+        assert_eq!(state.ledger.read().await.len(), 2);
+    }
 }

@@ -13,6 +13,8 @@ type WorkerPool struct {
 	workerCount int
 	jobQueue    chan Job
 	wg          sync.WaitGroup
+	mu          sync.RWMutex
+	closed      bool
 	ctx         context.Context
 	cancel      context.CancelFunc
 	logger      *slog.Logger
@@ -56,6 +58,12 @@ func (wp *WorkerPool) worker(id int) {
 }
 
 func (wp *WorkerPool) Submit(job Job) bool {
+	wp.mu.RLock()
+	defer wp.mu.RUnlock()
+	if wp.closed {
+		return false
+	}
+
 	select {
 	case <-wp.ctx.Done():
 		return false
@@ -68,9 +76,17 @@ func (wp *WorkerPool) Submit(job Job) bool {
 }
 
 func (wp *WorkerPool) Stop() {
+	wp.mu.Lock()
+	if wp.closed {
+		wp.mu.Unlock()
+		return
+	}
+	wp.closed = true
 	wp.logger.Info("Stopping Worker Pool Dispatcher...")
 	wp.cancel()
 	close(wp.jobQueue)
+	wp.mu.Unlock()
+
 	wp.wg.Wait()
 	wp.logger.Info("Worker Pool stopped cleanly", "total_jobs_completed", atomic.LoadUint64(&wp.jobsDone))
 }

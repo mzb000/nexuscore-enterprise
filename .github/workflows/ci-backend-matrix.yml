@@ -1,0 +1,141 @@
+name: Polyglot CI Matrix
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'services/**'
+      - 'apps/**'
+      - 'packages/**'
+      - '.github/workflows/ci-backend-matrix.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'services/**'
+      - 'apps/**'
+      - 'packages/**'
+      - '.github/workflows/ci-backend-matrix.yml'
+  workflow_dispatch:
+
+jobs:
+  test-identity-node:
+    name: Identity Service (Node.js / NestJS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install, Build & Test
+        working-directory: services/identity-service
+        run: |
+          npm install --no-audit --no-fund
+          npx prisma generate
+          npm run build
+          npm test
+
+  test-notification-node:
+    name: Notification Service (Node.js / Fastify)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install & Build
+        working-directory: services/notification-service
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+  test-shared-types:
+    name: Shared Types Package (TypeScript / Zod)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install & Build
+        working-directory: packages/shared-types-ts
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+  test-frontend-apps:
+    name: Frontend Apps (Next.js 15 & Vue 3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Storefront (Next.js 15)
+        working-directory: apps/storefront
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm run build
+      - name: Build Vendor Portal (Vue 3)
+        working-directory: apps/vendor-portal
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+  test-order-go:
+    name: Order Service (Go 1.23)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Tidy, Vet & Test
+        working-directory: services/order-service
+        run: |
+          go mod tidy
+          go vet ./...
+          go test -race -covermode=atomic ./...
+
+  test-catalog-python:
+    name: Catalog Service (Python 3.12 / FastAPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install, Compile & Test
+        working-directory: services/catalog-service
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[dev]"
+          python -m compileall src
+          pytest -v
+
+  test-payment-java:
+    name: Payment Service (Java 21 / Spring Boot)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Maven Test
+        working-directory: services/payment-service
+        run: |
+          mvn clean test -DskipTests=false
+
+  test-settlement-rust:
+    name: Settlement Engine (Rust / Axum)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check & Test
+        working-directory: services/settlement-engine-rust
+        run: |
+          cargo test --verbose
+          cargo check --release

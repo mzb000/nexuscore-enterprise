@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = Field(default="development")
     PORT: int = Field(default=8000)
     DEBUG: bool = Field(default=False)
-    ALLOWED_ORIGINS: List[str] = Field(default=["*"])
+    ALLOWED_ORIGINS: List[str] = Field(default=["http://localhost:3000", "http://localhost:5173"])
 
     # MongoDB Settings
     MONGODB_URI: str = Field(default="mongodb://nexus_user:nexus_secret@localhost:27017/nexus_catalog?authSource=admin")
