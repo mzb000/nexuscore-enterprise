@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
-import { IUserRepository } from '../../domain/interfaces/user.repository.interface';
+import {
+  CreateUserInput,
+  IUserRepository,
+} from '../../domain/interfaces/user.repository.interface';
 import { UserEntity, UserRole, UserStatus } from '../../domain/entities/user.entity';
 
 @Injectable()
@@ -17,7 +20,7 @@ export class PrismaUserRepository implements IUserRepository {
     return record ? this.mapToDomain(record) : null;
   }
 
-  public async create(data: Omit<UserEntity, 'id' | 'createdAt' | 'updatedAt' | 'failedAttempts' | 'lockedUntil' | 'lastLoginAt'>): Promise<UserEntity> {
+  public async create(data: CreateUserInput): Promise<UserEntity> {
     const created = await this.prisma.user.create({
       data: {
         email: data.email,

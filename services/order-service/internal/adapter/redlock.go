@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-redsync/redsync/v4"
+	"github.com/go-redsync/redsync/v4/redis"
 	"github.com/go-redsync/redsync/v4/redis/goredis/v9"
 	"github.com/nexuscore/order-service/internal/domain"
 	goredislib "github.com/redis/go-redis/v9"
@@ -16,7 +17,7 @@ type RedlockManager struct {
 }
 
 func NewRedlockManager(addrs []string, password string) *RedlockManager {
-	pools := make([]redsync.Pool, 0, len(addrs))
+	pools := make([]redis.Pool, 0, len(addrs))
 	for _, addr := range addrs {
 		client := goredislib.NewClient(&goredislib.Options{
 			Addr:     addr,

@@ -127,7 +127,11 @@ func (uc *OrderUseCase) CreateOrder(ctx context.Context, input CreateOrderInput)
 	}
 
 	// 6. Asynchronously publish event to Kafka via Worker Pool
-	orderPayload, _ := json.Marshal(order)
+	orderPayload, marshalErr := json.Marshal(order)
+	if marshalErr != nil {
+		uc.logger.Error("Failed to marshal order event payload", "order_id", order.ID, "error", marshalErr)
+		return order, nil
+	}
 	uc.workerPool.Submit(func(wCtx context.Context) {
 		pubErr := uc.publisher.PublishEvent(wCtx, "nexus.order.events", order.ID.String(), orderPayload)
 		if pubErr != nil {

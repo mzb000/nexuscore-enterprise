@@ -64,7 +64,12 @@ async function start() {
         const val = message.value?.toString();
         if (val) {
           fastify.log.info(`Kafka event received on ${topic}: broadcasting to ${clients.size} clients`);
-          broadcast(JSON.stringify({ topic, payload: JSON.parse(val) }));
+          try {
+            const parsedPayload = JSON.parse(val);
+            broadcast(JSON.stringify({ topic, payload: parsedPayload }));
+          } catch {
+            broadcast(JSON.stringify({ topic, payload: val }));
+          }
         }
       },
     });
@@ -81,4 +86,7 @@ function broadcast(payload: string) {
   }
 }
 
-start();
+start().catch((err) => {
+  fastify.log.error(err, "Fatal startup error in Notification Service");
+  process.exit(1);
+});

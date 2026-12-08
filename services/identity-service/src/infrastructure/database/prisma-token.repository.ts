@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
-import { ITokenRepository } from '../../domain/interfaces/token.repository.interface';
+import {
+  CreateRefreshTokenInput,
+  ITokenRepository,
+} from '../../domain/interfaces/token.repository.interface';
 import { RefreshTokenEntity } from '../../domain/entities/refresh-token.entity';
 
 @Injectable()
 export class PrismaTokenRepository implements ITokenRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  public async create(data: Omit<RefreshTokenEntity, 'id' | 'createdAt'>): Promise<RefreshTokenEntity> {
+  public async create(data: CreateRefreshTokenInput): Promise<RefreshTokenEntity> {
     const record = await this.prisma.refreshToken.create({
       data: {
         tokenFamily: data.tokenFamily,
