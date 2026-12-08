@@ -32,4 +32,6 @@ COPY --from=builder /app/bin/order-server /app/order-server
 
 EXPOSE 50051
 
+USER 1001:1001
+
 ENTRYPOINT ["/app/order-server"]

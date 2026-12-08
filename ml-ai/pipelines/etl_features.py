@@ -28,7 +28,7 @@ def compute_customer_features(df: pl.DataFrame) -> pl.DataFrame:
     features = (
         df.group_by("user_id")
         .agg([
-            pl.count().alias("tx_count_total"),
+            pl.len().alias("tx_count_total"),
             pl.col("amount").sum().alias("total_spent"),
             pl.col("amount").mean().alias("avg_tx_amount"),
             pl.col("amount").std().fill_null(0.0).alias("std_tx_amount"),

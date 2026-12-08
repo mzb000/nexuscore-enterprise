@@ -25,4 +25,6 @@ COPY --from=builder /app/target/release/settlement-engine-rust /app/settlement-e
 
 EXPOSE 8085
 
+USER 1001:1001
+
 ENTRYPOINT ["/app/settlement-engine"]
