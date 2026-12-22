@@ -30,7 +30,7 @@ describeIntegration('Identity API (PostgreSQL + Redis)', () => {
 
   it('registers, logs in, rotates the refresh token and logs out', async () => {
     const email = `user-${randomBytes(6).toString('hex')}@example.com`;
-    const password = `Aa1!${randomBytes(12).toString('hex')}`;
+    const password = `Xyz-1${randomBytes(12).toString('hex')}`; // letters after d used to be rejected
     const codeVerifier = randomBytes(32).toString('base64url');
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
     const profile = { email, password, firstName: 'Test', lastName: 'User' };
