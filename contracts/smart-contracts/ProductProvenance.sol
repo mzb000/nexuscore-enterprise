@@ -24,6 +24,8 @@ contract ProductProvenance {
 
     event ItemRegistered(bytes32 indexed serialHash, string sku, address indexed manufacturer);
     event StatusUpdated(bytes32 indexed serialHash, ItemStatus status, address indexed updatedBy);
+    event ItemTransferred(bytes32 indexed serialHash, address indexed from, address indexed to);
+    event VendorRemoved(address indexed vendor);
     event WarrantyRegistered(bytes32 indexed serialHash, address indexed customer);
 
     modifier onlyOwner() {
@@ -43,6 +45,11 @@ contract ProductProvenance {
 
     function addVendor(address vendor) external onlyOwner {
         authorizedVendors[vendor] = true;
+    }
+
+    function removeVendor(address vendor) external onlyOwner {
+        authorizedVendors[vendor] = false;
+        emit VendorRemoved(vendor);
     }
 
     function registerItem(
@@ -66,18 +73,31 @@ contract ProductProvenance {
 
     function updateStatus(bytes32 serialHash, ItemStatus newStatus) external onlyAuthorized {
         require(records[serialHash].timestamp != 0, "Item not found in provenance registry");
+        // The customer owns the item once the warranty is registered
+        require(records[serialHash].status != ItemStatus.WarrantyRegistered, "Item already belongs to a customer");
+        require(newStatus != ItemStatus.WarrantyRegistered, "Only the holder can register the warranty");
         records[serialHash].status = newStatus;
         records[serialHash].currentHolder = msg.sender;
 
         emit StatusUpdated(serialHash, newStatus, msg.sender);
     }
 
+    /// @dev Hands the item to the next holder, for example the customer who bought it.
+    function transferItem(bytes32 serialHash, address to) external {
+        require(records[serialHash].timestamp != 0, "Item not found");
+        require(records[serialHash].currentHolder == msg.sender, "Unauthorized: Caller is not the current holder");
+        require(to != address(0), "Invalid recipient");
+        records[serialHash].currentHolder = to;
+
+        emit ItemTransferred(serialHash, msg.sender, to);
+    }
+
     function registerWarranty(bytes32 serialHash) external {
         require(records[serialHash].timestamp != 0, "Item not found");
+        require(records[serialHash].currentHolder == msg.sender, "Unauthorized: Caller is not the current holder");
         require(records[serialHash].status != ItemStatus.WarrantyRegistered, "Warranty already registered");
 
         records[serialHash].status = ItemStatus.WarrantyRegistered;
-        records[serialHash].currentHolder = msg.sender;
 
         emit WarrantyRegistered(serialHash, msg.sender);
     }

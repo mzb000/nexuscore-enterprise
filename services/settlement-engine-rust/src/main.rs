@@ -95,6 +95,7 @@ async fn settle_transaction(
         payload.order_id,
         &payload.vendor_id,
         payload.amount,
+        &payload.currency,
         &prev_hash,
         now,
     );
@@ -132,13 +133,18 @@ fn compute_record_hash(
     order_id: Uuid,
     vendor_id: &str,
     amount: f64,
+    currency: &str,
     prev_hash: &str,
     timestamp: DateTime<Utc>,
 ) -> String {
     let mut hasher = Sha256::new();
     hasher.update(record_id.as_bytes());
     hasher.update(order_id.as_bytes());
-    hasher.update(vendor_id.as_bytes());
+    // Variable-length fields are length-prefixed so that ("ab", "c") and ("a", "bc") differ
+    for field in [vendor_id, currency] {
+        hasher.update((field.len() as u64).to_le_bytes());
+        hasher.update(field.as_bytes());
+    }
     hasher.update(amount.to_le_bytes());
     hasher.update(prev_hash.as_bytes());
     hasher.update(timestamp.to_rfc3339().as_bytes());
@@ -204,5 +210,18 @@ mod tests {
         assert_eq!(second.previous_hash, first.record_hash);
         assert_eq!(first.record_hash.len(), 64);
         assert_eq!(state.ledger.read().await.len(), 2);
+    }
+
+    #[test]
+    fn record_hash_covers_every_business_field() {
+        let (id, order, now) = (Uuid::new_v4(), Uuid::new_v4(), Utc::now());
+        let hash = |vendor: &str, amount: f64, currency: &str| {
+            compute_record_hash(id, order, vendor, amount, currency, "prev", now)
+        };
+        let original = hash("vendor-1", 100.0, "USD");
+        assert_eq!(original, hash("vendor-1", 100.0, "USD"));
+        assert_ne!(original, hash("vendor-1", 100.0, "PKR"));
+        assert_ne!(original, hash("vendor-1", 101.0, "USD"));
+        assert_ne!(original, hash("vendor-2", 100.0, "USD"));
     }
 }

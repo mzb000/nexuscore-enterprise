@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/nexuscore/nexuscore-enterprise.git
+    repoURL: https://github.com/mzb000/nexuscore-enterprise.git
     targetRevision: HEAD
     path: deploy/k8s/base
   destination:
