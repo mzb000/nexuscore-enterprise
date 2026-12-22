@@ -5,7 +5,11 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 )
+
+// drainTimeout bounds how long Stop waits for queued jobs before cancelling them.
+const drainTimeout = 5 * time.Second
 
 type Job func(ctx context.Context)
 
@@ -75,6 +79,8 @@ func (wp *WorkerPool) Submit(job Job) bool {
 	}
 }
 
+// Stop rejects new jobs, lets the workers finish what is already queued, and
+// cancels whatever is still running after drainTimeout.
 func (wp *WorkerPool) Stop() {
 	wp.mu.Lock()
 	if wp.closed {
@@ -83,10 +89,12 @@ func (wp *WorkerPool) Stop() {
 	}
 	wp.closed = true
 	wp.logger.Info("Stopping Worker Pool Dispatcher...")
-	wp.cancel()
 	close(wp.jobQueue)
 	wp.mu.Unlock()
 
+	timer := time.AfterFunc(drainTimeout, wp.cancel)
 	wp.wg.Wait()
+	timer.Stop()
+	wp.cancel()
 	wp.logger.Info("Worker Pool stopped cleanly", "total_jobs_completed", atomic.LoadUint64(&wp.jobsDone))
 }

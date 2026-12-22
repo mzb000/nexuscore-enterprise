@@ -21,7 +21,7 @@ func main() {
 	}))
 	slog.SetDefault(logger)
 
-	logger.Info("Bootstrapping NexusCore Order Service (Golang 1.23 DDD Core)...")
+	logger.Info("Bootstrapping NexusCore Order Service ...")
 
 	// 2. Load Configuration
 	cfg := config.LoadConfig()
@@ -43,7 +43,7 @@ func main() {
 	logger.Info("Initialized Redlock Distributed Mutex Pool.")
 
 	// 5. Kafka Adapter (Producer & Consumer)
-	kafkaAdapter := adapter.NewKafkaAdapter(cfg.KafkaBrokers, cfg.KafkaOrderEventsTopic, logger)
+	kafkaAdapter := adapter.NewKafkaAdapter(cfg.KafkaBrokers, logger)
 	defer kafkaAdapter.Close()
 	logger.Info("Connected to Apache Kafka Cluster.")
 
@@ -58,6 +58,7 @@ func main() {
 		redlock,
 		kafkaAdapter,
 		workerPool,
+		cfg.KafkaOrderEventsTopic,
 		logger,
 	)
 
@@ -70,28 +71,30 @@ func main() {
 	// 9. gRPC Server
 	grpcServer := adapter.NewGRPCServer(orderUseCase, logger)
 
+	serverErr := make(chan error, 1)
 	go func() {
-		if err := grpcServer.Start(cfg.Port); err != nil {
-			logger.Error("gRPC server fatal error", "error", err)
-		}
+		serverErr <- grpcServer.Start(cfg.Port)
 	}()
 
 	// 10. Graceful Shutdown Listener
 	stopChan := make(chan os.Signal, 1)
 	signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
 
-	sig := <-stopChan
-	logger.Warn("Shutdown signal received", "signal", sig.String())
+	select {
+	case sig := <-stopChan:
+		logger.Warn("Shutdown signal received", "signal", sig.String())
+	case err := <-serverErr:
+		logger.Error("gRPC server fatal error", "error", err)
+	}
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 
 	// Terminate gRPC listeners cleanly
-	grpcServer.GracefulStop()
+	grpcServer.GracefulStop(shutdownCtx)
 
-	// Cancel background consumer context
+	// Cancel background consumer context. The deferred calls then drain the
+	// worker pool before Kafka and PostgreSQL are closed.
 	cancel()
-
-	<-shutdownCtx.Done()
-	logger.Info("NexusCore Order Service stopped cleanly.")
+	logger.Info("NexusCore Order Service shutting down.")
 }

@@ -68,6 +68,13 @@ func (r *PostgresOrderRepository) Save(ctx context.Context, order *domain.Order)
 		return fmt.Errorf("error serializing order items: %w", err)
 	}
 
+	// Store a missing key as NULL: the UNIQUE constraint allows many NULLs but
+	// only a single empty string.
+	var idempotencyKey *string
+	if order.IdempotencyKey != "" {
+		idempotencyKey = &order.IdempotencyKey
+	}
+
 	query := `
 	INSERT INTO orders (id, customer_id, status, total_amount, currency, items, idempotency_key, failure_reason, created_at, updated_at)
 	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -79,7 +86,7 @@ func (r *PostgresOrderRepository) Save(ctx context.Context, order *domain.Order)
 		order.TotalAmount,
 		order.Currency,
 		itemsJSON,
-		order.IdempotencyKey,
+		idempotencyKey,
 		order.FailureReason,
 		order.CreatedAt,
 		order.UpdatedAt,

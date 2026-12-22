@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -67,7 +68,7 @@ func (s *GRPCServer) HandleCreateOrder(ctx context.Context, req CreateOrderReqDT
 	order, err := s.useCase.CreateOrder(ctx, input)
 	if err != nil {
 		s.logger.Error("Failed to process CreateOrder", "error", err)
-		return nil, status.Errorf(codes.Internal, "order creation failed: %v", err)
+		return nil, createOrderStatus(err)
 	}
 
 	return &OrderRespDTO{
@@ -80,6 +81,22 @@ func (s *GRPCServer) HandleCreateOrder(ctx context.Context, req CreateOrderReqDT
 	}, nil
 }
 
+// createOrderStatus maps domain errors to gRPC codes. Unexpected errors are only
+// logged, so database or lock details do not reach the caller.
+func createOrderStatus(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrEmptyCustomerID),
+		errors.Is(err, domain.ErrEmptyOrderItems),
+		errors.Is(err, domain.ErrInvalidQuantity),
+		errors.Is(err, domain.ErrInvalidAmount):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, domain.ErrIdempotencyKeyConflict):
+		return status.Error(codes.AlreadyExists, err.Error())
+	default:
+		return status.Error(codes.Internal, "order creation failed")
+	}
+}
+
 func (s *GRPCServer) HandleGetOrder(ctx context.Context, orderIDStr string) (*OrderRespDTO, error) {
 	orderID, err := uuid.Parse(orderIDStr)
 	if err != nil {
@@ -88,7 +105,7 @@ func (s *GRPCServer) HandleGetOrder(ctx context.Context, orderIDStr string) (*Or
 
 	order, err := s.useCase.GetOrder(ctx, orderID)
 	if err != nil {
-		if err == domain.ErrOrderNotFound {
+		if errors.Is(err, domain.ErrOrderNotFound) {
 			return nil, status.Errorf(codes.NotFound, "order not found")
 		}
 		return nil, status.Errorf(codes.Internal, "failed to query order: %v", err)
@@ -114,7 +131,19 @@ func (s *GRPCServer) Start(port string) error {
 	return s.server.Serve(lis)
 }
 
-func (s *GRPCServer) GracefulStop() {
+// GracefulStop waits for in-flight RPCs, and closes them once ctx expires.
+func (s *GRPCServer) GracefulStop(ctx context.Context) {
 	s.logger.Info("Gracefully stopping gRPC Server...")
-	s.server.GracefulStop()
+	stopped := make(chan struct{})
+	go func() {
+		s.server.GracefulStop()
+		close(stopped)
+	}()
+
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+		s.logger.Warn("gRPC graceful stop timed out, closing remaining connections")
+		s.server.Stop()
+	}
 }

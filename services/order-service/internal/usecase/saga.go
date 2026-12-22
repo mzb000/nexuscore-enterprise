@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 )
+
+const compensationTimeout = 15 * time.Second
 
 type SagaStep struct {
 	Name       string
@@ -13,9 +16,9 @@ type SagaStep struct {
 }
 
 type SagaOrchestrator struct {
-	steps      []SagaStep
-	executed   []SagaStep
-	logger     *slog.Logger
+	steps    []SagaStep
+	executed []SagaStep
+	logger   *slog.Logger
 }
 
 func NewSagaOrchestrator(logger *slog.Logger) *SagaOrchestrator {
@@ -50,6 +53,11 @@ func (s *SagaOrchestrator) Execute(ctx context.Context) error {
 }
 
 func (s *SagaOrchestrator) rollback(ctx context.Context) error {
+	// Compensations must still run when the caller has gone away, otherwise a
+	// cancelled request would leave stock reserved or a payment authorized.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compensationTimeout)
+	defer cancel()
+
 	var compErrors []error
 	// Execute compensating actions in reverse order of executed forward steps
 	for i := len(s.executed) - 1; i >= 0; i-- {
