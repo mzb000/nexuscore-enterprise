@@ -559,9 +559,7 @@ make up
 ```bash
 cd services/identity-service
 npm install
-cp .env.example .env
 npx prisma generate
-npx prisma migrate deploy
 npm run start:dev
 ```
 
