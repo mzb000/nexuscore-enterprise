@@ -28,6 +28,12 @@ class AESGCMEncryptionServiceTest {
     }
 
     @Test
+    void missingOrShortKeyIsRejected() {
+        assertThrows(IllegalStateException.class, () -> new AESGCMEncryptionService(""));
+        assertThrows(IllegalStateException.class, () -> new AESGCMEncryptionService("0f".repeat(16)));
+    }
+
+    @Test
     void nullInputsReturnNullSafely() {
         AESGCMEncryptionService service = new AESGCMEncryptionService(createTestKeyHex());
         assertNull(service.encrypt(null));

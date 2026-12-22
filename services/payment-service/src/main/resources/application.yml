@@ -53,6 +53,9 @@ resilience4j:
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - com.nexuscore.payment.domain.exception.IdempotencyKeyConflictException
+          - org.springframework.dao.DataIntegrityViolationException
   retry:
     instances:
       paymentGateway:
@@ -60,8 +63,11 @@ resilience4j:
         wait-duration: 500ms
         enable-exponential-backoff: true
         exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - com.nexuscore.payment.domain.exception.IdempotencyKeyConflictException
+          - org.springframework.dao.DataIntegrityViolationException
 
 # Security & Encryption
 security:
   encryption:
-    secret-key-hex: ${AES_256_SECRET_KEY:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+    secret-key-hex: ${AES_256_SECRET_KEY:}

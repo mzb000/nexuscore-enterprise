@@ -579,6 +579,7 @@ uvicorn src.main:app --port 8000 --reload
 #### Payment Service (Port 8082):
 ```bash
 cd services/payment-service
+export AES_256_SECRET_KEY=$(openssl rand -hex 32)   # keep it: older rows need the same key
 mvn spring-boot:run
 ```
 

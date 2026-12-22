@@ -14,4 +14,11 @@ public record AuthorizePaymentCommand(
     @NotBlank String paymentMethod,
     @NotBlank String rawPaymentToken, // Token to be encrypted via AES-256-GCM
     String idempotencyKey
-) {}
+) {
+    public AuthorizePaymentCommand {
+        // A blank key means "no key"; stored as-is it would collide on the unique index.
+        if (idempotencyKey != null && idempotencyKey.isBlank()) {
+            idempotencyKey = null;
+        }
+    }
+}

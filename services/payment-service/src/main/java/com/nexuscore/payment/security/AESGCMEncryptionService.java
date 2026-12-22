@@ -19,12 +19,20 @@ public class AESGCMEncryptionService {
     private static final String ALGORITHM = "AES/GCM/NoPadding";
     private static final int TAG_LENGTH_BIT = 128;
     private static final int IV_LENGTH_BYTE = 12;
+    private static final int KEY_LENGTH_BYTE = 32;
 
     private final SecretKey secretKey;
     private final SecureRandom secureRandom;
 
     public AESGCMEncryptionService(@Value("${security.encryption.secret-key-hex}") String secretKeyHex) {
+        if (secretKeyHex == null || secretKeyHex.isBlank()) {
+            throw new IllegalStateException(
+                "AES_256_SECRET_KEY is not set. Generate one with: openssl rand -hex 32");
+        }
         byte[] decodedKey = HexFormat.of().parseHex(secretKeyHex);
+        if (decodedKey.length != KEY_LENGTH_BYTE) {
+            throw new IllegalStateException("AES_256_SECRET_KEY must be 64 hex characters (32 bytes)");
+        }
         this.secretKey = new SecretKeySpec(decodedKey, "AES");
         this.secureRandom = new SecureRandom();
     }
