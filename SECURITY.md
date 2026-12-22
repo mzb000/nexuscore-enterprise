@@ -8,9 +8,9 @@
 
 ## Security Architecture Highlights
 
-NexusCore Enterprise applies defense-in-depth across services and CI pipelines:
-- **Zero-Trust Container & Pod Hardening**: Non-root UID/GID (`1001:1001`) execution, `allowPrivilegeEscalation: false`, and dropped Linux capabilities in Kubernetes manifests.
-- **Cryptography & Authentication**: OAuth 2.0 PKCE (`S256`) with constant-time verification, RS256 JWT rotation with reuse detection, and column-level AES-256-GCM encryption.
+This is a learning project and is **not production ready**: most service endpoints have no authentication yet. What is in place:
+- **Container Hardening**: Service images run as a non-root user, and the example Kubernetes manifest drops Linux capabilities.
+- **Cryptography & Authentication**: RS256 access tokens, refresh token rotation with reuse detection, and AES-256-GCM encryption of payment tokens.
 - **AI Guardrails**: Deterministic prompt-injection blocking and secret redaction in `ml-ai/rag-concierge/src/guardrails.py`.
 - **Automated Security Gates**: Every pull request is scanned with Semgrep SAST (`p/security-audit`, `p/owasp-top-ten`) and Trivy filesystem/dependency vulnerability scanning (`CRITICAL`, `HIGH`), with SHA-pinned GitHub Actions.
 
