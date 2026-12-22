@@ -1,7 +1,7 @@
 [project]
 name = "nexuscore-rag-concierge"
 version = "1.0.0"
-description = "NexusCore AI Concierge with LangGraph, Hybrid RAG, Vector Search, and Guardrails"
+description = "NexusCore AI Concierge: LangGraph pipeline with vector retrieval and guardrails"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

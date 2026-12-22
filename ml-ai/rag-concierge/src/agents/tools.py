@@ -1,4 +1,4 @@
-from typing import Dict, Any, List
+from typing import Any, Dict, List, Optional
 from src.embeddings import EmbeddingService
 from src.vector_store import vector_store
 
@@ -18,17 +18,14 @@ def seed_knowledge_base():
 
 seed_knowledge_base()
 
-def tool_search_catalog(query: str) -> List[Dict[str, Any]]:
+def tool_search_catalog(query: str, top_k: int = 3) -> List[Dict[str, Any]]:
     """Searches the product catalog and return policy using semantic vector similarity."""
     q_vec = embedding_svc.encode_one(query)
-    results = vector_store.search(q_vec, top_k=3)
+    results = vector_store.search(q_vec, top_k=top_k)
     return results
 
-def tool_track_order(order_id: str) -> Dict[str, Any]:
-    """Looks up real-time status of an enterprise customer order."""
-    return {
-        "order_id": order_id,
-        "status": "CONFIRMED",
-        "carrier": "FedEx Priority",
-        "estimated_delivery": "Within 2 business days"
-    }
+def tool_track_order(order_id: Optional[str]) -> str:
+    """Answers an order question. There is no order lookup yet, so it never invents a status."""
+    if order_id is None:
+        return "Please share your order number, for example ORD-12345."
+    return f"I cannot look up order {order_id}: this demo is not connected to the order service yet."
