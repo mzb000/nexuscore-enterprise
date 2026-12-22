@@ -1,4 +1,6 @@
 from typing import Optional, List
+from pymongo.errors import DuplicateKeyError
+from src.domain.exceptions.catalog_exceptions import DuplicateProductSlugException
 from src.domain.interfaces.product_repository import IProductRepository
 from src.domain.models.product import Product, ProductVariant
 from src.infrastructure.db.mongodb import mongodb_manager
@@ -18,7 +20,11 @@ class MongoProductRepository(IProductRepository):
 
     async def create(self, product: Product) -> Product:
         doc = self._to_doc(product)
-        await self.collection.insert_one(doc)
+        try:
+            await self.collection.insert_one(doc)
+        except DuplicateKeyError as exc:
+            # Two concurrent creates can both pass the slug check in the use case
+            raise DuplicateProductSlugException(product.slug) from exc
         return product
 
     async def update(self, product: Product) -> Product:
@@ -31,7 +37,7 @@ class MongoProductRepository(IProductRepository):
         return res.deleted_count > 0
 
     async def list_products(self, skip: int = 0, limit: int = 20) -> List[Product]:
-        cursor = self.collection.find().skip(skip).limit(limit)
+        cursor = self.collection.find({"is_active": True}).sort("created_at", 1).skip(skip).limit(limit)
         docs = await cursor.to_list(length=limit)
         return [self._to_entity(d) for d in docs]
 

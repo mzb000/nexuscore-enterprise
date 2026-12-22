@@ -1,7 +1,9 @@
 from elasticsearch import AsyncElasticsearch
+from functools import lru_cache
 from typing import Dict, Any
 from src.core.config import get_settings
 from src.core.logging import setup_logger
+from src.domain.exceptions.catalog_exceptions import SearchUnavailableException
 from src.domain.interfaces.search_indexer import ISearchIndexer
 from src.domain.models.product import Product
 
@@ -15,7 +17,7 @@ class ElasticsearchIndexer(ISearchIndexer):
             settings.ELASTICSEARCH_URL,
             basic_auth=(settings.ELASTICSEARCH_USERNAME, settings.ELASTICSEARCH_PASSWORD)
             if settings.ELASTICSEARCH_USERNAME else None,
-            verify_certs=False,
+            verify_certs=settings.ELASTICSEARCH_VERIFY_CERTS,
             request_timeout=5,
         )
 
@@ -66,10 +68,10 @@ class ElasticsearchIndexer(ISearchIndexer):
                         }
                     }
                 }
-                await self.client.indices.create(index=self.index_name, body=mapping)
+                await self.client.indices.create(index=self.index_name, **mapping)
                 logger.info("Elasticsearch index created successfully.")
         except Exception as e:
-            logger.warn(f"Elasticsearch index init notice (non-fatal for offline dev): {e}")
+            logger.warning(f"Elasticsearch index could not be initialized, search will return 503: {e}")
 
     async def index_product(self, product: Product) -> None:
         try:
@@ -89,7 +91,7 @@ class ElasticsearchIndexer(ISearchIndexer):
 
     async def delete_product(self, product_id: str) -> None:
         try:
-            await self.client.delete(index=self.index_name, id=product_id, ignore=[404])
+            await self.client.options(ignore_status=404).delete(index=self.index_name, id=product_id)
         except Exception as e:
             logger.error(f"Failed to delete product from Elasticsearch: {e}")
 
@@ -124,25 +126,24 @@ class ElasticsearchIndexer(ISearchIndexer):
                     price_range["lte"] = max_price
                 filter_clauses.append({"range": {"base_price": price_range}})
 
-            search_body = {
-                "query": {
-                    "bool": {
-                        "must": must_clauses,
-                        "filter": filter_clauses,
-                    }
-                },
-                "from": skip,
-                "size": limit,
-            }
-
-            resp = await self.client.search(index=self.index_name, body=search_body)
+            resp = await self.client.search(
+                index=self.index_name,
+                query={"bool": {"must": must_clauses, "filter": filter_clauses}},
+                from_=skip,
+                size=limit,
+            )
             total = resp["hits"]["total"]["value"]
             items = [hit["_source"] for hit in resp["hits"]["hits"]]
 
             return {"total": total, "items": items}
         except Exception as e:
             logger.error(f"Elasticsearch search error: {e}")
-            return {"total": 0, "items": []}
+            raise SearchUnavailableException() from e
 
     async def close(self):
         await self.client.close()
+
+@lru_cache
+def get_indexer() -> ElasticsearchIndexer:
+    """One client, and so one connection pool, shared by all requests."""
+    return ElasticsearchIndexer()

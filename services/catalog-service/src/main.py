@@ -6,7 +6,7 @@ from strawberry.fastapi import GraphQLRouter
 from src.core.config import get_settings
 from src.core.logging import setup_logger
 from src.infrastructure.db.mongodb import connect_to_mongodb, close_mongodb_connection
-from src.infrastructure.search.elasticsearch_indexer import ElasticsearchIndexer
+from src.infrastructure.search.elasticsearch_indexer import get_indexer
 from src.domain.exceptions.catalog_exceptions import CatalogException
 from src.presentation.middlewares.error_handler import catalog_exception_handler
 from src.presentation.rest.v1.product_router import router as product_router
@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
     await connect_to_mongodb()
     
     # 2. Initialize Elasticsearch Index & Mappings
-    indexer = ElasticsearchIndexer()
+    indexer = get_indexer()
     await indexer.init_index()
     
     yield
@@ -30,6 +30,7 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down NexusCore Catalog Service...")
     await close_mongodb_connection()
     await indexer.close()
+    get_indexer.cache_clear()
 
 settings = get_settings()
 
