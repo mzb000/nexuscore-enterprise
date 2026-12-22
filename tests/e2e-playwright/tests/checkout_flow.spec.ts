@@ -1,28 +1,28 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Enterprise E-Commerce User Journey', () => {
-  test('User can browse products, add to cart, and chat with AI Concierge', async ({ page }) => {
-    // 1. Visit Storefront
-    await page.goto('http://localhost:3000');
-    await expect(page).toHaveTitle(/NexusCore/);
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+});
 
-    // 2. Verify Product Catalog is rendered
-    const productCards = page.locator('h3');
-    await expect(productCards.first()).toBeVisible();
+test('shows the products and counts items in the cart', async ({ page }) => {
+  await expect(page).toHaveTitle(/NexusCore/);
+  await expect(page.getByRole('heading', { name: 'Nexus Quantum X1 Laptop' })).toBeVisible();
 
-    // 3. Add first item to cart
-    const addToCartButton = page.getByRole('button', { name: /Add to Cart/i }).first();
-    await addToCartButton.click();
+  const addToCart = page.getByRole('button', { name: /Add to Cart/i });
+  await addToCart.first().click();
+  await expect(page.getByTestId('cart-count')).toHaveText('1');
+  await addToCart.nth(1).click();
+  await expect(page.getByTestId('cart-count')).toHaveText('2');
+});
 
-    // 4. Verify cart badge increments
-    const cartBadge = page.locator('header span:has-text("1")');
-    await expect(cartBadge).toBeVisible();
+test('opens the AI concierge demo, replies and closes', async ({ page }) => {
+  await page.getByRole('button', { name: 'AI Concierge', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'AI Concierge (demo)' })).toBeVisible();
 
-    // 5. Open AI Concierge Drawer
-    const aiButton = page.getByRole('button', { name: /AI Concierge/i });
-    await aiButton.click();
+  await page.getByLabel('Message', { exact: true }).fill('Do you sell laptops?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('Sample reply to "Do you sell laptops?"')).toBeVisible();
 
-    // 6. Verify Drawer is open
-    await expect(page.getByText('AI Concierge & RAG Agent')).toBeVisible();
-  });
+  await page.getByRole('button', { name: 'Close AI Concierge' }).click();
+  await expect(page.getByRole('heading', { name: 'AI Concierge (demo)' })).toBeHidden();
 });

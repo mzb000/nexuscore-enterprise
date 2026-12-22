@@ -6,6 +6,7 @@ on:
     paths:
       - 'services/**'
       - 'apps/**'
+      - 'tests/e2e-playwright/**'
       - 'packages/**'
       - '.github/workflows/ci-backend-matrix.yml'
   pull_request:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'services/**'
       - 'apps/**'
+      - 'tests/e2e-playwright/**'
       - 'packages/**'
       - '.github/workflows/ci-backend-matrix.yml'
   workflow_dispatch:
@@ -76,6 +78,12 @@ jobs:
           npm install --no-audit --no-fund
           npm run typecheck
           npm run build
+      - name: Browser tests (Playwright)
+        working-directory: tests/e2e-playwright
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test --project=chromium --reporter=list
       - name: Build Vendor Portal (Vue 3)
         working-directory: apps/vendor-portal
         run: |
