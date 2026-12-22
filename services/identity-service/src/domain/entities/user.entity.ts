@@ -36,6 +36,15 @@ export class UserEntity {
     return false;
   }
 
+  /** Suspended and unverified accounts must not receive tokens. */
+  public isActive(): boolean {
+    return this.status === UserStatus.ACTIVE;
+  }
+
+  public isLockExpired(): boolean {
+    return this.lockedUntil !== null && this.lockedUntil <= new Date();
+  }
+
   public getFullName(): string {
     return `${this.firstName} ${this.lastName}`.trim();
   }

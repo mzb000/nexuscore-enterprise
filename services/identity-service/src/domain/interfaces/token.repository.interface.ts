@@ -11,6 +11,7 @@ export interface ITokenRepository {
   create(token: CreateRefreshTokenInput): Promise<RefreshTokenEntity>;
   findByHash(hashedToken: string): Promise<RefreshTokenEntity | null>;
   revokeByFamily(tokenFamily: string): Promise<void>;
-  revokeById(id: string): Promise<void>;
+  /** Revokes an unused token. Returns false if it was already revoked. */
+  consume(id: string): Promise<boolean>;
   deleteExpired(): Promise<number>;
 }

@@ -16,20 +16,22 @@ export class RefreshTokenUseCase {
   ) {}
 
   public async execute(compositeToken: string): Promise<AuthResponseDto> {
-    const [tokenFamily, rawToken] = compositeToken.split('.');
-    if (!tokenFamily || !rawToken) {
+    const [claimedFamily, rawToken] = compositeToken.split('.');
+    if (!claimedFamily || !rawToken) {
       throw new UnauthorizedException('Malformed refresh token format.');
     }
 
-    const hashedToken = this.crypto.hashToken(rawToken);
-    const tokenRecord = await this.tokenRepo.findByHash(hashedToken);
+    const tokenRecord = await this.tokenRepo.findByHash(this.crypto.hashToken(rawToken));
+    if (!tokenRecord) {
+      throw new UnauthorizedException('Invalid refresh token.');
+    }
 
-    // Reuse Detection: If token is already revoked or missing, compromise is suspected
-    if (!tokenRecord || tokenRecord.isRevoked) {
-      // Cascade revocation of the entire family
-      await this.tokenRepo.revokeByFamily(tokenFamily);
-      await this.redis.del(`session:${tokenRecord?.userId}:${tokenFamily}`);
-      throw new UnauthorizedException('Token reuse detected. All sessions in this family have been terminated.');
+    // Always use the stored family. Trusting the client's value would let a stolen token
+    // move to a new family and escape reuse detection.
+    const { tokenFamily, userId } = tokenRecord;
+
+    if (tokenRecord.isRevoked || claimedFamily !== tokenFamily) {
+      await this.terminateFamily(userId, tokenFamily);
     }
 
     if (tokenRecord.isExpired()) {
@@ -37,11 +39,13 @@ export class RefreshTokenUseCase {
     }
 
     // Invalidate the current refresh token (one-time use)
-    await this.tokenRepo.revokeById(tokenRecord.id);
+    if (!(await this.tokenRepo.consume(tokenRecord.id))) {
+      await this.terminateFamily(userId, tokenFamily);
+    }
 
     // Fetch User
-    const user = await this.userRepo.findById(tokenRecord.userId);
-    if (!user || user.isAccountLocked()) {
+    const user = await this.userRepo.findById(userId);
+    if (!user || !user.isActive() || user.isAccountLocked()) {
       throw new UnauthorizedException('User account inactive or locked.');
     }
 
@@ -76,5 +80,19 @@ export class RefreshTokenUseCase {
       tokenType: 'Bearer',
       expiresIn: 900,
     };
+  }
+
+  /** Revokes every token of a compromised session, including its live access token. */
+  private async terminateFamily(userId: string, tokenFamily: string): Promise<never> {
+    await this.tokenRepo.revokeByFamily(tokenFamily);
+
+    const sessionKey = `session:${userId}:${tokenFamily}`;
+    const activeJti = await this.redis.get(sessionKey);
+    if (activeJti) {
+      await this.redis.blacklistJti(activeJti, 900);
+    }
+    await this.redis.del(sessionKey);
+
+    throw new UnauthorizedException('Token reuse detected. All sessions in this family have been terminated.');
   }
 }

@@ -11,6 +11,8 @@ export type CreateUserInput = Omit<
   | 'lockedUntil'
   | 'lastLoginAt'
   | 'isAccountLocked'
+  | 'isActive'
+  | 'isLockExpired'
   | 'getFullName'
 >;
 
@@ -19,6 +21,8 @@ export interface IUserRepository {
   findByEmail(email: string): Promise<UserEntity | null>;
   create(user: CreateUserInput): Promise<UserEntity>;
   updateLoginSuccess(id: string): Promise<void>;
-  incrementFailedAttempts(id: string, lockUntil: Date | null): Promise<void>;
+  /** Adds one failed attempt (or restarts at one) and returns the new total. */
+  recordFailedAttempt(id: string, restart: boolean): Promise<number>;
+  lockUntil(id: string, until: Date): Promise<void>;
   updateStatus(id: string, status: UserStatus): Promise<void>;
 }

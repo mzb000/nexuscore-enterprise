@@ -23,6 +23,9 @@ export class CryptoService {
       this.privateKey = crypto.createPrivateKey(rawPriv.replace(/\\n/g, '\n'));
       this.publicKey = crypto.createPublicKey(rawPub.replace(/\\n/g, '\n'));
       this.logger.log('Loaded RSA keys from environment configuration.');
+    } else if (this.config.get<string>('NODE_ENV') === 'production') {
+      // Ephemeral keys differ per replica and per restart, which invalidates issued tokens
+      throw new Error('JWT_PRIVATE_KEY and JWT_PUBLIC_KEY must be set in production.');
     } else {
       this.logger.warn('Generating ephemeral 2048-bit RSA keypair for local development/testing.');
       const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {

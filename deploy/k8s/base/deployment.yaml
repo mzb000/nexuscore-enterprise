@@ -41,13 +41,13 @@ spec:
               memory: "1024Mi"
           livenessProbe:
             httpGet:
-              path: /docs
+              path: /health
               port: 4001
             initialDelaySeconds: 15
             periodSeconds: 10
           readinessProbe:
             httpGet:
-              path: /docs
+              path: /health
               port: 4001
             initialDelaySeconds: 5
             periodSeconds: 5

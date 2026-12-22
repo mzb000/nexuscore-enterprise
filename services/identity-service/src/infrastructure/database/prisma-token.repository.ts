@@ -37,11 +37,13 @@ export class PrismaTokenRepository implements ITokenRepository {
     });
   }
 
-  public async revokeById(id: string): Promise<void> {
-    await this.prisma.refreshToken.update({
-      where: { id },
+  public async consume(id: string): Promise<boolean> {
+    // The isRevoked filter makes this atomic: of two parallel refreshes only one wins
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { id, isRevoked: false },
       data: { isRevoked: true },
     });
+    return count === 1;
   }
 
   public async deleteExpired(): Promise<number> {
