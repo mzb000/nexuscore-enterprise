@@ -10,8 +10,8 @@ from src.agents.tools import tool_search_catalog
 settings = get_settings()
 
 app = FastAPI(
-    title="NexusCore AI Concierge & Hybrid RAG Engine",
-    description="Stateful LangGraph multi-agent customer support, vector search, and AI security guardrails",
+    title="NexusCore AI Concierge",
+    description="LangGraph retrieval demo: input guardrails, intent routing and vector search. No LLM is called.",
     version="1.0.0",
 )
 
@@ -45,7 +45,7 @@ async def chat_completions(req: ChatCompletionRequest):
         "is_safe": True,
     }
 
-    # Execute LangGraph Cyclical Pipeline
+    # Execute LangGraph Pipeline
     final_state = await concierge_graph.ainvoke(initial_state)
 
     return {
@@ -72,8 +72,7 @@ async def chat_completions(req: ChatCompletionRequest):
 
 @app.post("/v1/vector/search")
 async def vector_search(req: VectorSearchRequest):
-    results = tool_search_catalog(req.query)
-    return {"query": req.query, "results": results[:req.top_k]}
+    return {"query": req.query, "results": tool_search_catalog(req.query, req.top_k)}
 
 @app.get("/health")
 async def health():

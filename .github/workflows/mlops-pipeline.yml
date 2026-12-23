@@ -27,7 +27,7 @@ jobs:
       - name: Install MLOps Dependencies
         run: |
           pip install --upgrade pip
-          pip install numpy pandas polars scikit-learn scipy pytest
+          pip install numpy pandas polars scikit-learn scipy pytest fastapi httpx langgraph pydantic-settings
       - name: Run ETL, Drift Detection & Fraud Training
         run: |
           python ml-ai/pipelines/etl_features.py

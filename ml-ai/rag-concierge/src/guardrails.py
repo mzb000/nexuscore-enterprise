@@ -27,6 +27,8 @@ class AIGuardrails:
     @classmethod
     def sanitize_output(cls, output_text: str) -> str:
         """Removes accidental secret leakage or internal system keys from output."""
-        sanitized = re.sub(r"(sk-[a-zA-Z0-9]{32,})", "[REDACTED_API_KEY]", output_text)
-        sanitized = re.sub(r"(nexus_secret|password[=\s:]+[^\s]+)", "[REDACTED_CREDENTIAL]", sanitized)
+        sanitized = re.sub(r"\bsk-[A-Za-z0-9_-]{20,}", "[REDACTED_API_KEY]", output_text)
+        sanitized = re.sub(
+            r"nexus_secret|password\s*[=:]\s*\S+", "[REDACTED_CREDENTIAL]", sanitized, flags=re.IGNORECASE
+        )
         return sanitized
