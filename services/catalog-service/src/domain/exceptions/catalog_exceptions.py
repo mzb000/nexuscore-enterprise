@@ -1,4 +1,4 @@
-class CatalogException(Error := Exception):
+class CatalogException(Exception):
     def __init__(self, message: str, code: str = "CATALOG_ERROR"):
         super().__init__(message)
         self.message = message
@@ -11,6 +11,10 @@ class ProductNotFoundException(CatalogException):
 class DuplicateProductSlugException(CatalogException):
     def __init__(self, slug: str):
         super().__init__(f"A product with slug '{slug}' already exists.", "DUPLICATE_SLUG")
+
+class SearchUnavailableException(CatalogException):
+    def __init__(self):
+        super().__init__("Product search is temporarily unavailable.", "SEARCH_UNAVAILABLE")
 
 class InsufficientStockException(CatalogException):
     def __init__(self, sku: str, requested: int, available: int):

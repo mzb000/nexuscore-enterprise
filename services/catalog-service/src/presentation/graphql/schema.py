@@ -2,6 +2,8 @@ import strawberry
 from typing import List, Optional
 from src.infrastructure.db.mongo_product_repository import MongoProductRepository
 
+MAX_PAGE_SIZE = 100
+
 @strawberry.type
 class GQLProductVariant:
     sku: str
@@ -55,6 +57,8 @@ class Query:
 
     @strawberry.field
     async def products(self, skip: int = 0, limit: int = 20) -> List[GQLProduct]:
+        if skip < 0 or not 1 <= limit <= MAX_PAGE_SIZE:
+            raise ValueError(f"skip must be >= 0 and limit between 1 and {MAX_PAGE_SIZE}")
         repo = MongoProductRepository()
         items = await repo.list_products(skip=skip, limit=limit)
         return [

@@ -4,7 +4,7 @@ from src.application.dto.product_dto import CreateProductDTO, ProductResponseDTO
 from src.application.use_cases.manage_products import ManageProductsUseCase
 from src.application.use_cases.search_products import SearchProductsUseCase
 from src.infrastructure.db.mongo_product_repository import MongoProductRepository
-from src.infrastructure.search.elasticsearch_indexer import ElasticsearchIndexer
+from src.infrastructure.search.elasticsearch_indexer import get_indexer
 
 router = APIRouter(prefix="/products", tags=["Catalog & Search"])
 
@@ -12,11 +12,11 @@ router = APIRouter(prefix="/products", tags=["Catalog & Search"])
 def get_manage_use_case() -> ManageProductsUseCase:
     return ManageProductsUseCase(
         repository=MongoProductRepository(),
-        indexer=ElasticsearchIndexer(),
+        indexer=get_indexer(),
     )
 
 def get_search_use_case() -> SearchProductsUseCase:
-    return SearchProductsUseCase(indexer=ElasticsearchIndexer())
+    return SearchProductsUseCase(indexer=get_indexer())
 
 @router.post("", response_model=ProductResponseDTO, status_code=status.HTTP_201_CREATED)
 async def create_product(
