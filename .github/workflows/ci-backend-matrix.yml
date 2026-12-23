@@ -6,6 +6,7 @@ on:
     paths:
       - 'services/**'
       - 'apps/**'
+      - 'tests/e2e-playwright/**'
       - 'packages/**'
       - 'ml-ai/rag-concierge/**'
       - 'deploy/docker-compose.yml'
@@ -17,6 +18,7 @@ on:
     paths:
       - 'services/**'
       - 'apps/**'
+      - 'tests/e2e-playwright/**'
       - 'packages/**'
       - 'ml-ai/rag-concierge/**'
       - 'deploy/docker-compose.yml'
@@ -87,6 +89,12 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm run build
+      - name: Browser tests (Playwright)
+        working-directory: tests/e2e-playwright
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test --project=chromium --reporter=list
       - name: Build Vendor Portal (Vue 3)
         working-directory: apps/vendor-portal
         run: |

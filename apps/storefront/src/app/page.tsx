@@ -44,7 +44,7 @@ export default function Home() {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState([
-    { role: "assistant", content: "Hello! I am your NexusCore AI Concierge. How can I assist you with products, order status, or technical specifications today?" }
+    { role: "assistant", content: "Hello! I am your NexusCore AI Concierge. This is a UI demo with sample replies; it is not connected to the AI service yet." }
   ]);
 
   const handleSendMessage = () => {
@@ -53,13 +53,13 @@ export default function Home() {
     setMessages((prev) => [...prev, userMsg]);
     setChatInput("");
 
-    // Simulate LangGraph RAG response
+    // Demo only: ml-ai/rag-concierge is not wired in yet
     setTimeout(() => {
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: `Thank you for your inquiry about "${userMsg.content}". Our catalog confirms stock availability with a 30-day return policy and full manufacturer warranty. Would you like me to reserve one in your cart?`,
+          content: `Sample reply to "${userMsg.content}". Connect the RAG concierge service to get real answers.`,
         },
       ]);
     }, 600);
@@ -74,7 +74,7 @@ export default function Home() {
         <div className="mx-auto max-w-5xl text-center">
           <div className="inline-flex items-center space-x-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 text-xs font-semibold text-sky-400 mb-6">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Next.js 15 &bull; React 19 &bull; LangGraph Autonomous AI</span>
+            <span>Next.js 15 &bull; React 19 &bull; Tailwind CSS</span>
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
@@ -85,7 +85,7 @@ export default function Home() {
           </h1>
 
           <p className="mt-6 text-lg text-slate-400 max-w-2xl mx-auto">
-            Experience real-time stock sync, distributed transaction sagas, and semantic hybrid vector search powered by a polyglot microservice backbone.
+            Storefront demo for a polyglot monorepo: Go, Rust, Java, Python and TypeScript services in one place.
           </p>
 
           <div className="mt-8 flex justify-center space-x-4">
@@ -105,7 +105,7 @@ export default function Home() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h2 className="text-2xl font-bold text-white">Featured Enterprise Catalog</h2>
-            <p className="text-sm text-slate-400">Directly synchronized with MongoDB & Elasticsearch cluster</p>
+            <p className="text-sm text-slate-400">Sample products, not loaded from the catalog service yet</p>
           </div>
         </div>
 
@@ -122,10 +122,11 @@ export default function Home() {
           <div className="flex items-center justify-between border-b border-slate-800 p-4">
             <div className="flex items-center space-x-2 text-indigo-400">
               <Bot className="h-5 w-5" />
-              <h3 className="font-semibold text-white">AI Concierge & RAG Agent</h3>
+              <h3 className="font-semibold text-white">AI Concierge (demo)</h3>
             </div>
             <button
               onClick={() => setIsAiOpen(false)}
+              aria-label="Close AI Concierge"
               className="text-slate-400 hover:text-white"
             >
               <X className="h-5 w-5" />
@@ -155,6 +156,7 @@ export default function Home() {
             <div className="flex items-center space-x-2">
               <input
                 type="text"
+                aria-label="Message"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
@@ -163,6 +165,7 @@ export default function Home() {
               />
               <button
                 onClick={handleSendMessage}
+                aria-label="Send message"
                 className="rounded-lg bg-sky-500 p-2 text-white hover:bg-sky-400 transition-all"
               >
                 <Send className="h-4 w-4" />

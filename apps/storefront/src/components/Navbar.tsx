@@ -35,7 +35,7 @@ export const Navbar = ({ onOpenAI }: { onOpenAI: () => void }) => {
           <div className="relative flex items-center cursor-pointer text-slate-300 hover:text-white">
             <ShoppingCart className="h-6 w-6" />
             {itemCount > 0 && (
-              <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-xs font-bold text-white shadow-lg shadow-sky-500/50">
+              <span data-testid="cart-count" className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-xs font-bold text-white shadow-lg shadow-sky-500/50">
                 {itemCount}
               </span>
             )}
