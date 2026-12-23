@@ -2,10 +2,12 @@ package com.nexuscore.payment.cqrs.handler;
 
 import com.nexuscore.payment.cqrs.command.AuthorizePaymentCommand;
 import com.nexuscore.payment.domain.event.PaymentAuthorizedEvent;
+import com.nexuscore.payment.domain.exception.IdempotencyKeyConflictException;
 import com.nexuscore.payment.domain.model.Payment;
 import com.nexuscore.payment.domain.repository.PaymentRepository;
 import com.nexuscore.payment.infrastructure.kafka.PaymentEventProducer;
 import com.nexuscore.payment.security.AESGCMEncryptionService;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import org.slf4j.Logger;
@@ -43,9 +45,12 @@ public class PaymentCommandHandler {
         log.info("Processing AuthorizePaymentCommand for order: {}", command.orderId());
 
         // 1. Idempotency Check
-        if (command.idempotencyKey() != null && !command.idempotencyKey().isBlank()) {
+        if (command.idempotencyKey() != null) {
             Optional<Payment> existing = paymentRepository.findByIdempotencyKey(command.idempotencyKey());
             if (existing.isPresent()) {
+                if (!isSameRequest(existing.get(), command)) {
+                    throw new IdempotencyKeyConflictException();
+                }
                 log.info("Idempotent payment returned for key: {}", command.idempotencyKey());
                 return existing.get();
             }
@@ -85,20 +90,28 @@ public class PaymentCommandHandler {
         return saved;
     }
 
-    // Circuit Breaker Fallback
-    public Payment authorizeFallback(AuthorizePaymentCommand command, Throwable t) {
-        log.error("Payment Gateway Circuit Breaker Open or Request Failed: {}", t.getMessage());
-        String encryptedToken = encryptionService.encrypt(command.rawPaymentToken());
+    private static boolean isSameRequest(Payment existing, AuthorizePaymentCommand command) {
+        return existing.getCustomerId().equals(command.customerId())
+            && existing.getOrderId().equals(command.orderId())
+            && existing.getAmount().compareTo(command.amount()) == 0
+            && existing.getCurrency().equals(command.currency());
+    }
+
+    // Used only while the circuit is open. Other errors (validation, database) must reach
+    // the caller instead of being recorded as a gateway outage.
+    public Payment authorizeFallback(AuthorizePaymentCommand command, CallNotPermittedException ex) {
+        log.error("Payment gateway circuit breaker is open: {}", ex.getMessage());
+
         Payment failedPayment = new Payment(
             command.orderId(),
             command.customerId(),
             command.amount(),
             command.currency(),
             command.paymentMethod(),
-            encryptedToken,
-            command.idempotencyKey()
+            encryptionService.encrypt(command.rawPaymentToken()),
+            null // keep the key free so the client can retry after the outage
         );
-        failedPayment.markFailed("Payment gateway circuit breaker open: " + t.getMessage());
+        failedPayment.markFailed("Payment gateway unavailable (circuit breaker open)");
         return paymentRepository.save(failedPayment);
     }
 }

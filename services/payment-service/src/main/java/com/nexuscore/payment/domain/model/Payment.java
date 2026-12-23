@@ -1,5 +1,6 @@
 package com.nexuscore.payment.domain.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -36,8 +37,7 @@ public class Payment {
     private String paymentMethod; // e.g., CREDIT_CARD, BANK_TRANSFER, CRYPTO
 
     // Column-level AES-256-GCM encrypted payload
-    @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     private String encryptedPaymentToken;
 
     @Column(unique = true, length = 255)
@@ -95,6 +95,7 @@ public class Payment {
     public String getCurrency() { return currency; }
     public PaymentStatus getStatus() { return status; }
     public String getPaymentMethod() { return paymentMethod; }
+    @JsonIgnore // never return payment credentials to API clients, even encrypted
     public String getEncryptedPaymentToken() { return encryptedPaymentToken; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getTransactionReference() { return transactionReference; }

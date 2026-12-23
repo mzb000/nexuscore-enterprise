@@ -5,6 +5,7 @@ import com.nexuscore.payment.cqrs.handler.PaymentCommandHandler;
 import com.nexuscore.payment.cqrs.handler.PaymentQueryHandler;
 import com.nexuscore.payment.cqrs.query.GetPaymentQuery;
 import com.nexuscore.payment.domain.model.Payment;
+import com.nexuscore.payment.domain.model.PaymentStatus;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +28,10 @@ public class PaymentController {
     @PostMapping("/authorize")
     public ResponseEntity<Payment> authorizePayment(@Valid @RequestBody AuthorizePaymentCommand command) {
         Payment payment = commandHandler.handle(command);
-        return ResponseEntity.status(HttpStatus.CREATED).body(payment);
+        HttpStatus status = payment.getStatus() == PaymentStatus.FAILED
+            ? HttpStatus.SERVICE_UNAVAILABLE
+            : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(payment);
     }
 
     @GetMapping("/{id}")
