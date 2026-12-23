@@ -1,4 +1,4 @@
-FROM kong:3.8-alpine
+FROM kong:3.8
 
 USER root
 
