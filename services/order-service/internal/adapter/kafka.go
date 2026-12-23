@@ -15,14 +15,17 @@ type KafkaAdapter struct {
 	logger *slog.Logger
 }
 
-func NewKafkaAdapter(brokers []string, defaultTopic string, logger *slog.Logger) *KafkaAdapter {
+func NewKafkaAdapter(brokers []string, logger *slog.Logger) *KafkaAdapter {
+	// Topic is left unset on the writer because PublishEvent sets it per message;
+	// kafka-go rejects every write when both are set.
+	// Hash keeps all events of one order on the same partition, in order.
 	writer := &kafka.Writer{
-		Addr:         kafka.TCP(brokers...),
-		Topic:        defaultTopic,
-		Balancer:     &kafka.LeastBytes{},
-		BatchTimeout: 10 * time.Millisecond,
-		BatchSize:    100,
-		Async:        false,
+		Addr:                   kafka.TCP(brokers...),
+		Balancer:               &kafka.Hash{},
+		BatchTimeout:           10 * time.Millisecond,
+		BatchSize:              100,
+		Async:                  false,
+		AllowAutoTopicCreation: true,
 	}
 
 	return &KafkaAdapter{

@@ -8,11 +8,13 @@ import (
 )
 
 var (
-	ErrOrderNotFound      = errors.New("order not found")
-	ErrEmptyOrderItems    = errors.New("order must contain at least one item")
-	ErrInvalidQuantity    = errors.New("item quantity must be greater than zero")
-	ErrInvalidAmount      = errors.New("order total amount must be positive")
-	ErrInvalidStateChange = errors.New("invalid state transition")
+	ErrOrderNotFound          = errors.New("order not found")
+	ErrEmptyCustomerID        = errors.New("customer ID cannot be empty")
+	ErrEmptyOrderItems        = errors.New("order must contain at least one item")
+	ErrInvalidQuantity        = errors.New("item quantity must be greater than zero")
+	ErrInvalidAmount          = errors.New("order total amount must be positive")
+	ErrInvalidStateChange     = errors.New("invalid state transition")
+	ErrIdempotencyKeyConflict = errors.New("idempotency key was already used by another customer")
 )
 
 type OrderStatus string
@@ -48,7 +50,7 @@ type Order struct {
 
 func NewOrder(customerID, currency, idempotencyKey string, items []OrderItem) (*Order, error) {
 	if customerID == "" {
-		return nil, errors.New("customer ID cannot be empty")
+		return nil, ErrEmptyCustomerID
 	}
 	if len(items) == 0 {
 		return nil, ErrEmptyOrderItems
