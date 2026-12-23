@@ -17,6 +17,12 @@ export class AccountLockedException extends DomainException {
   }
 }
 
+export class AccountDisabledException extends DomainException {
+  constructor() {
+    super('This account is not active.', 'ACCOUNT_DISABLED');
+  }
+}
+
 export class TokenRevokedException extends DomainException {
   constructor() {
     super('The provided token has been revoked or reuse was detected.', 'TOKEN_REVOKED_REUSE_DETECTED');

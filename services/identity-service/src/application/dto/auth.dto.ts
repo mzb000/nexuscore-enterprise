@@ -9,7 +9,7 @@ export class RegisterDto {
   @ApiProperty({ example: 'SecurePassword123!@#' })
   @IsString()
   @Length(10, 64)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-d\d@$!%*?&#]{10,}$/, {
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s]).+$/, {
     message: 'Password must contain uppercase, lowercase, numbers, and special characters.',
   })
   password!: string;

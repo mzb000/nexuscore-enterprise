@@ -37,11 +37,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Start PostgreSQL & Redis
+        run: docker compose up -d --wait postgres redis
       - name: Install, Build & Test
         working-directory: services/identity-service
+        env:
+          DATABASE_URL: postgresql://nexus_user:nexus_secret@localhost:5432/nexus_user
+          RUN_INTEGRATION_TESTS: "1"
         run: |
           npm ci --no-audit --no-fund
           npx prisma generate
+          npx prisma migrate deploy
+          npm run lint
           npm run build
           npm test
 

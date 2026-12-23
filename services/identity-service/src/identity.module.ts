@@ -12,6 +12,7 @@ import { LoginPkceUseCase } from './application/use-cases/login-pkce.use-case';
 import { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-case';
 import { LogoutUseCase } from './application/use-cases/logout.use-case';
 import { AuthController } from './presentation/controllers/auth.controller';
+import { HealthController } from './presentation/controllers/health.controller';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
 
 @Module({
@@ -21,7 +22,7 @@ import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
       envFilePath: ['.env', '.env.local'],
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, HealthController],
   providers: [
     PrismaService,
     RedisService,

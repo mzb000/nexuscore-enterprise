@@ -5,7 +5,14 @@ import { ITokenRepository, TOKEN_REPOSITORY_TOKEN } from '../../domain/interface
 import { CryptoService } from '../services/crypto.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { LoginPkceDto, AuthResponseDto } from '../dto/auth.dto';
-import { AccountLockedException, InvalidCredentialsException } from '../../domain/exceptions/domain.exceptions';
+import {
+  AccountDisabledException,
+  AccountLockedException,
+  InvalidCredentialsException,
+} from '../../domain/exceptions/domain.exceptions';
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class LoginPkceUseCase {
@@ -36,10 +43,16 @@ export class LoginPkceUseCase {
     // 3. Verify Password
     const isMatch = await this.crypto.verifyPassword(dto.password, user.passwordHash);
     if (!isMatch) {
-      const attempts = user.failedAttempts + 1;
-      const lockDuration = attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
-      await this.userRepo.incrementFailedAttempts(user.id, lockDuration);
+      const attempts = await this.userRepo.recordFailedAttempt(user.id, user.isLockExpired());
+      if (attempts >= MAX_FAILED_ATTEMPTS) {
+        await this.userRepo.lockUntil(user.id, new Date(Date.now() + LOCK_DURATION_MS));
+      }
       throw new InvalidCredentialsException();
+    }
+
+    // Checked after the password so that account status is not revealed to strangers
+    if (!user.isActive()) {
+      throw new AccountDisabledException();
     }
 
     await this.userRepo.updateLoginSuccess(user.id);

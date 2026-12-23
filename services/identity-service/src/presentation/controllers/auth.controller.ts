@@ -47,7 +47,6 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Revoke token family and session blacklist' })
   async logout(@Body() dto: RefreshTokenDto, @Req() req: any): Promise<void> {
-    const jti = req.user?.jti;
-    await this.logoutUseCase.execute(dto.refreshToken, jti);
+    await this.logoutUseCase.execute(dto.refreshToken, req.user.sub, req.user.jti);
   }
 }

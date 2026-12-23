@@ -46,15 +46,19 @@ export class PrismaUserRepository implements IUserRepository {
     });
   }
 
-  public async incrementFailedAttempts(id: string, lockUntil: Date | null): Promise<void> {
-    await this.prisma.user.update({
+  public async recordFailedAttempt(id: string, restart: boolean): Promise<number> {
+    const user = await this.prisma.user.update({
       where: { id },
-      data: {
-        failedAttempts: { increment: 1 },
-        lockedUntil: lockUntil,
-        status: lockUntil ? 'LOCKED' : undefined,
-      },
+      data: restart
+        ? { failedAttempts: 1, lockedUntil: null }
+        : { failedAttempts: { increment: 1 } },
     });
+    return user.failedAttempts;
+  }
+
+  // Only lockedUntil is set: status LOCKED has no expiry and is reserved for admins
+  public async lockUntil(id: string, until: Date): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { lockedUntil: until } });
   }
 
   public async updateStatus(id: string, status: UserStatus): Promise<void> {
