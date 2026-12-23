@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as the README says
+labels: [bug]
+body:
+  - type: input
+    id: part
+    attributes:
+      label: Service or app
+      placeholder: services/catalog-service
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands or requests, and your operating system
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: Paste the error output. Remove passwords and keys first.
+    validations:
+      required: true
