@@ -7,6 +7,10 @@ on:
       - 'services/**'
       - 'apps/**'
       - 'packages/**'
+      - 'ml-ai/rag-concierge/**'
+      - 'deploy/docker-compose.yml'
+      - 'deploy/postgres/**'
+      - 'docker-compose.yml'
       - '.github/workflows/ci-backend-matrix.yml'
   pull_request:
     branches: [main, master]
@@ -14,8 +18,15 @@ on:
       - 'services/**'
       - 'apps/**'
       - 'packages/**'
+      - 'ml-ai/rag-concierge/**'
+      - 'deploy/docker-compose.yml'
+      - 'deploy/postgres/**'
+      - 'docker-compose.yml'
       - '.github/workflows/ci-backend-matrix.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test-identity-node:
@@ -29,7 +40,7 @@ jobs:
       - name: Install, Build & Test
         working-directory: services/identity-service
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npx prisma generate
           npm run build
           npm test
@@ -45,7 +56,7 @@ jobs:
       - name: Install & Build
         working-directory: services/notification-service
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
   test-shared-types:
@@ -59,7 +70,7 @@ jobs:
       - name: Install & Build
         working-directory: packages/shared-types-ts
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
   test-frontend-apps:
@@ -73,13 +84,13 @@ jobs:
       - name: Build Storefront (Next.js 15)
         working-directory: apps/storefront
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run typecheck
           npm run build
       - name: Build Vendor Portal (Vue 3)
         working-directory: apps/vendor-portal
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
   test-order-go:
@@ -94,7 +105,7 @@ jobs:
       - name: Tidy, Vet & Test
         working-directory: services/order-service
         run: |
-          go mod tidy
+          go mod tidy -diff
           go vet ./...
           go test -race -covermode=atomic ./...
 
@@ -137,5 +148,49 @@ jobs:
       - name: Check & Test
         working-directory: services/settlement-engine-rust
         run: |
-          cargo test --verbose
-          cargo check --release
+          cargo test --locked --verbose
+          cargo check --release --locked
+
+  docker-images:
+    name: Docker image (${{ matrix.context }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        context:
+          - services/api-gateway
+          - services/catalog-service
+          - services/identity-service
+          - services/notification-service
+          - services/order-service
+          - services/payment-service
+          - services/settlement-engine-rust
+          - apps/storefront
+          - ml-ai/rag-concierge
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build image
+        run: docker build -t nexuscore-ci ${{ matrix.context }}
+      - name: Validate Kong declarative config
+        if: matrix.context == 'services/api-gateway'
+        run: docker run --rm nexuscore-ci kong config parse /etc/kong/kong.yml
+      # These two need no backing services, so check that the image really serves.
+      - name: Smoke test /health
+        if: matrix.context == 'services/settlement-engine-rust' || matrix.context == 'ml-ai/rag-concierge'
+        run: |
+          docker run -d --name app --network host nexuscore-ci
+          port=$([ "${{ matrix.context }}" = "ml-ai/rag-concierge" ] && echo 8001 || echo 8085)
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "http://localhost:$port/health" || { docker logs app; exit 1; }
+
+  compose-databases:
+    name: Compose stack creates service databases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Start PostgreSQL and list databases
+        run: |
+          docker compose config -q
+          docker compose up -d --wait postgres
+          for db in nexus_identity nexus_orders nexus_payments; do
+            docker compose exec -T postgres psql -U nexus_user -d "$db" -c 'select 1' >/dev/null && echo "$db ok"
+          done

@@ -1,25 +1,20 @@
 # ==========================================
-# Stage 1: Build & Dependency Wheel Cache
+# Stage 1: Install dependencies into a virtualenv
 # ==========================================
 FROM python:3.12-slim AS builder
 
 WORKDIR /app
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+ENV PIP_NO_CACHE_DIR=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /venv
 
-COPY pyproject.toml .
-
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -e .
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN /venv/bin/pip install .
 
 # ==========================================
-# Stage 2: Distroless Hardened Runtime
+# Stage 2: Non-root runtime
 # ==========================================
 FROM python:3.12-slim AS runner
 
@@ -27,25 +22,19 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8000
+    PATH=/venv/bin:$PATH
 
 RUN groupadd -g 1001 nexusgroup && \
-    useradd -u 1001 -g nexusgroup -s /bin/bash -m nexususer
+    useradd -u 1001 -g nexusgroup -m nexususer
 
-COPY --from=builder /app/wheels /wheels
-COPY pyproject.toml .
-
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir /wheels/* && \
-    rm -rf /wheels
-
-COPY src/ ./src/
+COPY --from=builder /venv /venv
+COPY src ./src
 
 USER nexususer
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--loop", "uvloop", "--http", "httptools"]
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
